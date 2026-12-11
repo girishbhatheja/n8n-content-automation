@@ -1,0 +1,19 @@
+name: n8n-content-automation
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-3.5.6}
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Europe/Berlin}
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+# The volume holds the account, workflows, credentials and encryption key.
+# "external" means Compose uses it but never creates or deletes it.
+volumes:
+  n8n_data:
+    external: true
