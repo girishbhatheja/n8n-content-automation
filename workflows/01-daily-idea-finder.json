@@ -1,5 +1,5 @@
 {
-  "name": "01 - Daily idea finder",
+  "name": "Idea Generator",
   "nodes": [
     {
       "parameters": {},
@@ -73,7 +73,8 @@
         -64
       ],
       "id": "af0e99b4-671b-4a0f-bcd1-e76b5af842bf",
-      "name": "Split Out"
+      "name": "Split Out",
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -98,7 +99,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Act as a Harvard-level research supervisor helping me research topics for short videos.\n\nAbout me: I am a motivational speaker on Instagram and YouTube Shorts. I speak Hindi/Hinglish. I moved from India to Germany as a student and live near Frankfurt. I usually film while walking, with the camera facing me.\n\nMy best videos are honest life advice to young people. My best Germany videos start with a doubt or question, like \"Germany is not right for me\".\n\nThis week's popular videos, for topic inspiration only:\n{{ $json.title.join('\\n') }}\n\nPick 5 topics: 3 life advice, 2 about life in Germany.\nFor each topic give, one short line each:\n- Key concept\n- Research question: what my viewer really wants answered\n- Objective: what the viewer should take away\n- Unexplored angle: what similar videos are probably missing\n- Hook: in Hinglish, under 12 words\n- Roadmap: 2 things I should check or think about before filming\n\nI film on foot, camera facing me. Suggest a bicycle shot only if it really fits.\nDon't invent facts, studies, numbers or personal stories.\nPlain text without asterisks. Keep the whole reply under 450 words.\nWrite the whole reply in Hinglish: spoken Hindi in English letters, mixed with everyday English words, the way I talk in my reels. Do not use Devanagari script or formal Hindi. Every explanation must be in Hinglish too, not only the hook.\nInside each idea, put every part on its own line, with a blank line between parts, exactly like this:\n\nHook: ...\n\nKey concept: ...\n\nResearch question: ...\n\nObjective: ...\n\nUnexplored angle: ...\n\nRoadmap: ...",
+        "text": "=Act as a Harvard-level research supervisor helping me research topics for short videos.\n\nAbout me: I am a motivational speaker on Instagram and YouTube Shorts. I speak Hindi/Hinglish. I moved from India to Germany as a student and live near Frankfurt. I usually film while walking, with the camera facing me.\n\nMy best videos are honest life advice to young people. My best Germany videos start with a doubt or question, like \"Germany is not right for me\".\n\nThis week's popular videos, numbered:\n{{ $('Split Out').all().filter(v => v.json.snippet).map((v, i) => (i + 1) + '. ' + v.json.snippet.title).join('\\n') || 'none' }}\n\nGive exactly 5 ideas. For each one, choose a DIFFERENT video from the list that fits me (roughly 3 life advice, 2 about life in Germany) and set video_number to its number. Fewer than 5 videos in the list means fewer ideas. If the list is \"none\", give 5 of your own topics with video_number 0.\nFor each one also write \"original\": one or two Hinglish lines saying what the original video's idea is, judged from its title.\nThe text of each idea is YOUR recreation of that video's topic: same subject, retold my way with a fresh angle. Don't claim to know what is said in the video, you only see its title.\n\nFor each topic give, one short line each:\n- Key concept\n- Research question: what my viewer really wants answered\n- Objective: what the viewer should take away\n- Unexplored angle: what similar videos are probably missing\n- Hook: in Hinglish, under 12 words\n- Roadmap: 2 things I should check or think about before filming\n\nI film on foot, camera facing me. Suggest a bicycle shot only if it really fits.\nDon't invent facts, studies, numbers or personal stories.\nPlain text without asterisks. Keep the whole reply under 700 words.\nWrite the whole reply in Hinglish: spoken Hindi in English letters, mixed with everyday English words, the way I talk in my reels. Do not use Devanagari script or formal Hindi. Every explanation must be in Hinglish too, not only the hook.\nInside each idea, put every part on its own line, with a blank line between parts, exactly like this:\n\nHook: ...\n\nKey concept: ...\n\nResearch question: ...\n\nObjective: ...\n\nUnexplored angle: ...\n\nRoadmap: ...",
         "hasOutputParser": true,
         "messages": {
           "messageValues": []
@@ -130,7 +131,7 @@
     {
       "parameters": {
         "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "=Idea {{ $json.id }}  {{ $json.idea }}  Sheet mein status \"approved\" likho to get the script.",
+        "text": "=Idea {{ $json.id }}\n\n{{ $json.idea }}\n\nReply: approve {{ $json.id.split('-').pop() }}",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"
@@ -162,7 +163,7 @@
           "mappingMode": "defineBelow",
           "value": {
             "date": "={{ $now.format('yyyy-MM-dd') }}",
-            "idea": "={{ $json.idea }}",
+            "idea": "={{ (() => { const v = $('Split Out').all().filter(x => x.json.snippet)[$json.video_number - 1]?.json; return v ? 'VERSION A (original video idea)\\n' + ($json.original || v.snippet.title) + '\\nhttps://www.youtube.com/shorts/' + v.id.videoId + '\\n\\nVERSION B (AI recreation)\\n' + $json.idea : $json.idea; })() }}",
             "status": "idea",
             "id": "={{ $now.format('yyyy-MM-dd-HHmm') }}-{{ $itemIndex + 1 }}"
           },
@@ -256,7 +257,7 @@
     },
     {
       "parameters": {
-        "jsonSchemaExample": "{\n  \"ideas\": [\n    { \"idea\": \"Hook: ...\\nObjective: ...\\nShot: ...\" }\n  ]\n}"
+        "jsonSchemaExample": "{\n  \"ideas\": [\n    {\n      \"video_number\": 3,\n      \"original\": \"...\",\n      \"idea\": \"Hook: ...\\n\\nKey concept: ...\"\n    }\n  ]\n}"
       },
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,

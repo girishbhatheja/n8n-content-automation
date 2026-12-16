@@ -4,7 +4,7 @@ Self-hosted [n8n](https://n8n.io) workflows that help me run my YouTube Shorts a
 
 ## Workflow 1: Daily idea finder
 
-Every day at 11:00 it finds this week's most viewed short videos on my topics, asks an AI for 5 video ideas in my style, saves them to a Google Sheet and sends them to my phone.
+Every day at 11:00 it finds this week's most viewed short videos on my topics, asks an AI to pick 5 of them for me. Each idea has two versions: A is the original video's idea (with its link), B is the AI's recreation of it in my style. It saves them to a Google Sheet and sends them to my phone.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
     B --> C[Split Out<br/>10 videos]
     C --> D[Aggregate<br/>titles]
     D --> E[LLM chain<br/>Google Gemini]
-    E --> P[Split Out<br/>5 ideas]
+    E --> P[Split Out<br/>5 ideas, 2 versions]
     P --> G[Google Sheets<br/>one row per idea]
     G --> F[Telegram message]
 ```
@@ -24,20 +24,21 @@ flowchart LR
 | HTTP Request | `GET /youtube/v3/search`: short videos from the last 7 days, sorted by views |
 | Split Out | Turns the one API response into one item per video |
 | Aggregate | Collects only the titles, to keep the AI prompt small |
-| Basic LLM Chain + Gemini | Writes 5 ideas as structured output (Structured Output Parser) |
+| Basic LLM Chain + Gemini | Picks 5 videos and recreates each idea, as structured output (Structured Output Parser) |
 | Split Out | Turns the list of ideas into one item per idea |
 | Append row in sheet | Saves id, date, idea and status to a "Content Tracker" sheet |
 | Send a text message | Delivers the ideas through a Telegram bot |
 
 ## Workflow 2: Script writer
 
-I control it from Telegram. Every minute it checks my bot for a new command and writes a 30 to 45 second Hinglish script.
+I control it from Telegram. Every minute it checks my bot for a new command and writes two 30 to 45 second Hinglish scripts so I can choose.
 
 | I send | What happens |
 |---|---|
-| `approve 2` | Script for idea 2 |
-| `new <topic>` | Adds the topic to the sheet and writes a script for it |
-| `remake shorter` | Rewrites the last script, following my instruction |
+| `approve 2` | Two scripts for idea 2: A follows the original video, B the AI's recreation |
+| `pick A` / `pick B` | Marks the script I chose in the sheet |
+| `new <topic>` | Adds the topic to the sheet and writes two scripts for it |
+| `remake shorter` | Writes two new scripts, following my instruction |
 
 ```mermaid
 flowchart LR
@@ -49,10 +50,15 @@ flowchart LR
     I -->|no| G[Read sheet]
     A --> G
     G --> P[Pick the right row]
-    P --> Y[YouTube search]
+    P --> K{row found?}
+    K -->|no| N[Telegram: nothing found]
+    K -->|yes| Q{pick?}
+    Q -->|yes| V[Save choice<br/>and confirm]
+    Q -->|no| Y[YouTube<br/>same video, or search]
     Y --> C[Top comments]
-    C --> L[LLM chain<br/>Google Gemini]
-    L --> U[Save script in sheet]
+    C --> L[Script A<br/>Google Gemini]
+    L --> LB[Script B<br/>Google Gemini]
+    LB --> U[Save both in sheet]
     U --> M[Send to Telegram]
 ```
 
@@ -98,9 +104,15 @@ docker compose up -d
 | Telegram `400: can't parse entities` | The AI's Markdown symbols broke Telegram's formatting parser | Set Parse Mode to HTML |
 | The script was saved in a blank row | Missing quotes in `$('Limit')` left the match `id` empty | Restore the quotes |
 | The workflow stopped with no error | A whole paragraph was used as the YouTube search, which returned 0 videos | Search with the first 4 words only |
+| `approve` got no reply | The YouTube search returned no videos, so the run ended early | Fetch the idea's own video, and continue even with no results |
 | Telegram text lost its input after adding the Sheets step | `$json` refers to the previous node, which was now Google Sheets | Reference the AI node by name: `$('Basic LLM Chain').item.json.text` |
 
 ## Changelog
+
+### 2026-12-16, 14:45 CET
+- 5 ideas from real videos, each with an original and a recreated version
+- Two scripts per approve, with `pick A` / `pick B`
+- Scripts are still written when YouTube returns nothing, and a reply is sent when no row matches
 
 ### 2026-12-16, 10:11 CET
 - Added Workflow 2: script writer controlled from Telegram (approve, new, remake)
