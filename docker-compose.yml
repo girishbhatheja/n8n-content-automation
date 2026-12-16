@@ -9,6 +9,10 @@ services:
       - "127.0.0.1:5678:5678"
     environment:
       GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-Europe/Berlin}
+      # Workflow 2 reads the bot token with $env, so it never appears in exported JSON.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
     volumes:
       - n8n_data:/home/node/.n8n
 

@@ -13,7 +13,8 @@ flowchart LR
     B --> C[Split Out<br/>10 videos]
     C --> D[Aggregate<br/>titles]
     D --> E[LLM chain<br/>Google Gemini]
-    E --> G[Google Sheets<br/>append row]
+    E --> P[Split Out<br/>5 ideas]
+    P --> G[Google Sheets<br/>one row per idea]
     G --> F[Telegram message]
 ```
 
@@ -23,9 +24,39 @@ flowchart LR
 | HTTP Request | `GET /youtube/v3/search`: short videos from the last 7 days, sorted by views |
 | Split Out | Turns the one API response into one item per video |
 | Aggregate | Collects only the titles, to keep the AI prompt small |
-| Basic LLM Chain + Gemini | Writes 5 ideas, each with a hook, a message and a shot |
-| Append row in sheet | Saves date, ideas and status to a "Content Tracker" sheet |
+| Basic LLM Chain + Gemini | Writes 5 ideas as structured output (Structured Output Parser) |
+| Split Out | Turns the list of ideas into one item per idea |
+| Append row in sheet | Saves id, date, idea and status to a "Content Tracker" sheet |
 | Send a text message | Delivers the ideas through a Telegram bot |
+
+## Workflow 2: Script writer
+
+I control it from Telegram. Every minute it checks my bot for a new command and writes a 30 to 45 second Hinglish script.
+
+| I send | What happens |
+|---|---|
+| `approve 2` | Script for idea 2 |
+| `new <topic>` | Adds the topic to the sheet and writes a script for it |
+| `remake shorter` | Rewrites the last script, following my instruction |
+
+```mermaid
+flowchart LR
+    S[Schedule<br/>every minute] --> T[Telegram getUpdates]
+    T --> F[Filter<br/>my chat, known command]
+    F --> D[Remove Duplicates]
+    D --> I{new topic?}
+    I -->|yes| A[Add row]
+    I -->|no| G[Read sheet]
+    A --> G
+    G --> P[Pick the right row]
+    P --> Y[YouTube search]
+    Y --> C[Top comments]
+    C --> L[LLM chain<br/>Google Gemini]
+    L --> U[Save script in sheet]
+    U --> M[Send to Telegram]
+```
+
+n8n runs only on my machine, so Telegram cannot call it. The workflow polls `getUpdates` instead.
 
 ## Run it
 
@@ -37,8 +68,8 @@ docker compose up -d
 ```
 
 1. Open http://localhost:5678 and create your account.
-2. Create a Google Sheet with the headings `date`, `idea`, `status`, `script`.
-3. Import `workflows/01-daily-idea-finder.json`.
+2. Create a Google Sheet with the headings `id`, `date`, `idea`, `status`, `script`. Copy `.env.example` to `.env` and add your bot token and chat ID.
+3. Import both files in `workflows/`.
 4. Create the credentials and select them in the nodes:
 
    | Node | Credential type | Note |
@@ -57,6 +88,7 @@ docker compose up -d
 - The YouTube key is restricted to the YouTube Data API v3.
 - Exported workflows are stripped of credential references, chat IDs and sheet links, and checked for secrets before each commit.
 - n8n listens on `127.0.0.1` only when started with this Compose file.
+- The bot token lives in `.env` (ignored by Git) and is read with `$env`. This needs `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, which lets any workflow read the container's environment variables, so only import workflows you trust.
 
 ## Problems I solved
 
@@ -64,9 +96,15 @@ docker compose up -d
 |---|---|---|
 | `403 Forbidden` from YouTube | The Query Auth parameter had a label as its name, so no `key` parameter was sent | Set the name to `key` |
 | Telegram `400: can't parse entities` | The AI's Markdown symbols broke Telegram's formatting parser | Set Parse Mode to HTML |
+| The script was saved in a blank row | Missing quotes in `$('Limit')` left the match `id` empty | Restore the quotes |
+| The workflow stopped with no error | A whole paragraph was used as the YouTube search, which returned 0 videos | Search with the first 4 words only |
 | Telegram text lost its input after adding the Sheets step | `$json` refers to the previous node, which was now Google Sheets | Reference the AI node by name: `$('Basic LLM Chain').item.json.text` |
 
 ## Changelog
+
+### 2026-12-16, 10:11 CET
+- Added Workflow 2: script writer controlled from Telegram (approve, new, remake)
+- Workflow 1 now saves one row per idea, each with an id
 
 ### 2026-12-11, 15:13 CET
 - Added a daily Schedule Trigger at 11:00
@@ -79,5 +117,4 @@ docker compose up -d
 
 ## Next
 
-- Workflow 2: write a script for each approved idea
 - Workflows for titles and captions, and weekly analytics

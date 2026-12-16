@@ -98,7 +98,8 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=I am a motivational speaker on Instagram and YouTube Shorts. I speak Hindi/Hinglish. I moved from India to Germany as a student and live near Frankfurt. I have a bicycle, no car.\n\nMy best videos are honest life advice to young people. My best Germany videos start with a doubt or question, like \"Germany is not right for me\" or \"Coming to Germany was a mistake?\"\n\nThis week's popular videos, for topic inspiration only:\n{{ $json.title.join('\\n') }}\n\nWrite 5 video ideas: 3 life advice for youth, 2 about my life in Germany.\nFor each give:\n- Hook: the first line, in Hinglish, under 12 words, that makes people curious\n- Message: the main point in one sentence\n- Shot: what to film, using my bicycle or sitting outdoors\nDon't invent facts or personal stories.\nReply with a numbered list only.",
+        "text": "=Act as a Harvard-level research supervisor helping me research topics for short videos.\n\nAbout me: I am a motivational speaker on Instagram and YouTube Shorts. I speak Hindi/Hinglish. I moved from India to Germany as a student and live near Frankfurt. I usually film while walking, with the camera facing me.\n\nMy best videos are honest life advice to young people. My best Germany videos start with a doubt or question, like \"Germany is not right for me\".\n\nThis week's popular videos, for topic inspiration only:\n{{ $json.title.join('\\n') }}\n\nPick 5 topics: 3 life advice, 2 about life in Germany.\nFor each topic give, one short line each:\n- Key concept\n- Research question: what my viewer really wants answered\n- Objective: what the viewer should take away\n- Unexplored angle: what similar videos are probably missing\n- Hook: in Hinglish, under 12 words\n- Roadmap: 2 things I should check or think about before filming\n\nI film on foot, camera facing me. Suggest a bicycle shot only if it really fits.\nDon't invent facts, studies, numbers or personal stories.\nPlain text without asterisks. Keep the whole reply under 450 words.\nWrite the whole reply in Hinglish: spoken Hindi in English letters, mixed with everyday English words, the way I talk in my reels. Do not use Devanagari script or formal Hindi. Every explanation must be in Hinglish too, not only the hook.\nInside each idea, put every part on its own line, with a blank line between parts, exactly like this:\n\nHook: ...\n\nKey concept: ...\n\nResearch question: ...\n\nObjective: ...\n\nUnexplored angle: ...\n\nRoadmap: ...",
+        "hasOutputParser": true,
         "messages": {
           "messageValues": []
         },
@@ -129,7 +130,7 @@
     {
       "parameters": {
         "chatId": "YOUR_TELEGRAM_CHAT_ID",
-        "text": "=Aaj ke video ideas:\n{{ $('Basic LLM Chain').item.json.text }}",
+        "text": "=Idea {{ $json.id }}  {{ $json.idea }}  Sheet mein status \"approved\" likho to get the script.",
         "additionalFields": {
           "appendAttribution": false,
           "parse_mode": "HTML"
@@ -138,7 +139,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.2,
       "position": [
-        960,
+        1184,
         -64
       ],
       "id": "730d0276-74bd-4410-ac6d-ee8a0d667907",
@@ -161,11 +162,24 @@
           "mappingMode": "defineBelow",
           "value": {
             "date": "={{ $now.format('yyyy-MM-dd') }}",
-            "idea": "={{ $json.text }}",
-            "status": "idea"
+            "idea": "={{ $json.idea }}",
+            "status": "idea",
+            "id": "={{ $now.format('yyyy-MM-dd-HHmm') }}-{{ $itemIndex + 1 }}"
           },
-          "matchingColumns": [],
+          "matchingColumns": [
+            "id"
+          ],
           "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
             {
               "id": "date",
               "displayName": "date",
@@ -173,7 +187,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": false
             },
             {
               "id": "idea",
@@ -182,7 +197,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": false
             },
             {
               "id": "status",
@@ -191,7 +207,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": false
             },
             {
               "id": "script",
@@ -200,7 +217,8 @@
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "canBeUsedToMatch": true,
+              "removed": false
             }
           ],
           "attemptToConvertTypes": false,
@@ -211,7 +229,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        976,
+        1200,
         80
       ],
       "id": "5f3bbc3a-8f24-4dd6-b909-5195e2ebdf3a",
@@ -235,6 +253,33 @@
       ],
       "id": "5ed6ac73-729d-4dd1-9a9e-91c8b3d847ce",
       "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"ideas\": [\n    { \"idea\": \"Hook: ...\\nObjective: ...\\nShot: ...\" }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        736,
+        144
+      ],
+      "id": "12c9d90c-f38d-4e39-bc01-65f4445d6c47",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.ideas",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        -64
+      ],
+      "id": "ba968f3f-8c64-4db6-86ec-7fffbc9c977c",
+      "name": "Split Out1"
     }
   ],
   "connections": {
@@ -297,7 +342,7 @@
       "main": [
         [
           {
-            "node": "Append row in sheet",
+            "node": "Split Out1",
             "type": "main",
             "index": 0
           }
@@ -325,10 +370,33 @@
           }
         ]
       ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
-    "binaryMode": "separate"
+    "binaryMode": "separate",
+    "availableInMCP": true
   }
 }
