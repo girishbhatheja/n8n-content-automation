@@ -62,7 +62,7 @@ flowchart LR
     U --> M[Send to Telegram]
 ```
 
-n8n runs only on my machine, so Telegram cannot call it. The workflow polls `getUpdates` instead.
+n8n has no public address, so Telegram cannot call it. The workflow polls `getUpdates` instead.
 
 ## Run it
 
@@ -88,12 +88,16 @@ docker compose up -d
 5. Replace `YOUR_GOOGLE_SHEET_URL` and `YOUR_TELEGRAM_CHAT_ID`.
 6. Click **Execute workflow** to test, then **Publish** to enable the schedule.
 
+## Hosting
+
+n8n runs 24/7 on an Oracle Cloud Always Free server (Ubuntu, Docker Compose). Setup steps, problems and interview notes: [docs/ORACLE_SERVER_SETUP.md](docs/ORACLE_SERVER_SETUP.md).
+
 ## Security
 
 - API keys and OAuth tokens are stored as n8n credentials, never typed into nodes.
 - The YouTube key is restricted to the YouTube Data API v3.
 - Exported workflows are stripped of credential references, chat IDs and sheet links, and checked for secrets before each commit.
-- n8n listens on `127.0.0.1` only when started with this Compose file.
+- n8n listens on `127.0.0.1` only when started with this Compose file. On the server I open the editor through an SSH tunnel, so only SSH is reachable from outside.
 - The bot token lives in `.env` (ignored by Git) and is read with `$env`. This needs `N8N_BLOCK_ENV_ACCESS_IN_NODE=false`, which lets any workflow read the container's environment variables, so only import workflows you trust.
 
 ## Problems I solved
@@ -108,6 +112,10 @@ docker compose up -d
 | Telegram text lost its input after adding the Sheets step | `$json` refers to the previous node, which was now Google Sheets | Reference the AI node by name: `$('Basic LLM Chain').item.json.text` |
 
 ## Changelog
+
+### 2026-12-20, 02:57 CET
+- Moved n8n to an Oracle Cloud Always Free server, so Telegram works 24/7
+- Added a step-by-step setup guide: [docs/ORACLE_SERVER_SETUP.md](docs/ORACLE_SERVER_SETUP.md)
 
 ### 2026-12-16, 14:45 CET
 - 5 ideas from real videos, each with an original and a recreated version
