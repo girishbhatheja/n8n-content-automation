@@ -1,6 +1,16 @@
 # n8n content automation
 
-Self-hosted [n8n](https://n8n.io) workflows that help me run my YouTube Shorts and Instagram Reels channel. A self-study project by Girish Bhatheja.
+A self-hosted content pipeline for my YouTube Shorts and Instagram Reels channel, built with [n8n](https://n8n.io), Google Gemini and Telegram. I run all of it from my phone through a Telegram bot. A self-study project by Girish Bhatheja.
+
+## How it works
+
+1. **Ideas:** every day Workflow 1 finds 5 ideas from real, trending videos and sends them to me.
+2. **Scripts:** I reply `approve 2` and Workflow 2 writes two scripts. I pick one and film it.
+3. **Metadata:** I drop the finished video into a Drive folder and Workflow 3 watches it with Gemini. It writes the title, descriptions and hashtags and gives the video a number.
+4. **Scheduling:** I answer in plain words, for example `1 tomorrow 9 am`, and the bot saves the publish time in Berlin time.
+5. **Posting (planned):** a fourth workflow will publish to YouTube and Instagram at that time.
+
+Everything is logged in one Google Sheet, so I can see every idea, script and video in one place.
 
 ## Workflow 1: Daily idea finder
 
