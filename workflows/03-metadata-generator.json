@@ -1,0 +1,456 @@
+{
+  "name": "03 Metadata Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_DRIVE_FOLDER_ID"
+        },
+        "event": "fileCreated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        -304
+      ],
+      "id": "cd7a391f-29d9-4e6e-b7f9-71ec61062633",
+      "name": "Google Drive Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -592,
+        -272
+      ],
+      "id": "ec7c28a6-39a3-4526-a963-deea1a32cb4f",
+      "name": "Download file"
+    },
+    {
+      "parameters": {
+        "resource": "video",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-helium",
+          "mode": "list",
+          "cachedResultName": "Gemini Helium"
+        },
+        "text": "You are a social media editor for short vertical videos (YouTube Shorts and Instagram Reels).\nWatch the whole video, listen to what is said, and read any text on screen.\n\nWrite the publishing text for this video.\n\nRules:\n- Base everything only on what is really in the video. Do not invent facts.\n- Language: write in the same language the speaker uses. If they speak Hinglish, write Hinglish in Roman letters. (Change this line to \"Write in English\" if you want English only.)\n- title: max 70 characters, a clear hook, no emojis.\n- youtube_description: 2 to 4 short sentences, then a blank line, then 3 relevant hashtags including #Shorts.\n- instagram_caption: first line is a strong hook, then 2 to 3 short lines, then a short call to action (like follow or comment). Max 2 emojis.\n- hashtags: 12 to 15 relevant hashtags for Instagram, as one string separated by spaces, each starting with #.\n\nReturn ONLY valid JSON, with no markdown and no extra text, in exactly this shape:\n{\"title\":\"...\",\"youtube_description\":\"...\",\"instagram_caption\":\"...\",\"hashtags\":\"#a #b #c\"} video?",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -368,
+        -304
+      ],
+      "id": "ef73b2ae-5e49-4f90-a6d1-15bd5c629073",
+      "name": "Analyze video"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fix = s => String(s ?? '').replace(/\\\\n/g, '\\n').trim();\nconst triggers = $('Google Drive Trigger').all();\nconst out = [];\n$input.all().forEach((item, i) => {\n  const parts = item.json.content.parts;\n  const raw = parts.map(p => p.text || '').join('').trim()\n    .replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();\n  let data;\n  try {\n    data = JSON.parse(raw);\n  } catch (e) {\n    throw new Error('Gemini did not return valid JSON: ' + raw.slice(0, 300));\n  }\n  const file = (triggers[i] || triggers[0]).json;\n  out.push({\n    json: {\n      file_name: file.name,\n      file_id: file.id,\n      file_link: file.webViewLink || '',\n      title: fix(data.title),\n      youtube_description: fix(data.youtube_description),\n      instagram_caption: fix(data.instagram_caption),\n      hashtags: fix(data.hashtags)\n    }\n  });\n});\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -128,
+        -256
+      ],
+      "id": "55db354f-cc24-4567-ab16-214e0756d978",
+      "name": "Split Fields"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reels"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -672,
+        -16
+      ],
+      "id": "ed29606f-4dab-48c3-8b66-66a5f23d00d3",
+      "name": "Read Reels",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "url",
+          "value": "YOUR_GOOGLE_SHEET_URL"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Reels"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "id": "={{ $json.file_id }}",
+            "date": "={{ $now.setZone('Europe/Berlin').toFormat('yyyy-MM-dd HH:mm') }}",
+            "file_name": "={{ $json.file_name }}",
+            "title": "={{ $json.title }}",
+            "youtube_description": "={{ $json.youtube_description }}",
+            "instagram_caption": "={{ $json.instagram_caption }}",
+            "hashtags": "={{ $json.hashtags }}",
+            "publish_time": "",
+            "status": "awaiting_time",
+            "file_link": "={{ $json.file_link }}",
+            "video_no": "={{ $json.video_no }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "file_name",
+              "displayName": "file_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "youtube_description",
+              "displayName": "youtube_description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "instagram_caption",
+              "displayName": "instagram_caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "hashtags",
+              "displayName": "hashtags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "publish_time",
+              "displayName": "publish_time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "file_link",
+              "displayName": "file_link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "video_no",
+              "displayName": "video_no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -208,
+        -16
+      ],
+      "id": "4aafa7c0-303b-47b9-9434-e3f3d2f16b8c",
+      "name": "Save Reel"
+    },
+    {
+      "parameters": {
+        "jsCode": "const norm = s => String(s || '').toLowerCase().replace(/\\s*\\(\\d+\\)(?=\\.[^.]+$)/, '').trim();\nconst rows = $input.all().map(i => i.json);\nconst nums = rows.map(r => parseInt(r.video_no)).filter(n => !isNaN(n));\nlet next = (nums.length ? Math.max(...nums) : 0) + 1;\nconst seen = new Map();\nfor (const r of rows) {\n  if (r.file_name && r.status !== 'deleted') seen.set(norm(r.file_name), { no: r.video_no, title: r.title });\n}\nconst out = [];\nfor (const item of $('Split Fields').all()) {\n  const key = norm(item.json.file_name);\n  const dup = seen.get(key);\n  if (dup) {\n    out.push({ json: { ...item.json, duplicate: true, existing_no: dup.no || '?', existing_title: dup.title || '' } });\n    continue;\n  }\n  const no = next++;\n  seen.set(key, { no, title: item.json.title });\n  out.push({ json: { ...item.json, duplicate: false, video_no: no } });\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        240
+      ],
+      "id": "22314d32-3ae4-47de-b148-def6168dc358",
+      "name": "Number and Check"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d8467c48-4bfd-445b-afaf-eec90ee4db55",
+              "leftValue": "={{ $json.duplicate }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -256,
+        240
+      ],
+      "id": "ad70791c-a404-4942-8c23-e1eda55fcacb",
+      "name": "Is Duplicate?"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ (() => { const d = $json; const e = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); const n = d.video_no; return '🎬 <b>Video #' + n + ' · ' + e(d.title) + '</b>\\n(file: ' + e(d.file_name) + ')\\n\\n<b>YouTube description</b>\\n' + e(d.youtube_description) + '\\n\\n<b>Instagram caption</b>\\n' + e(d.instagram_caption) + '\\n\\n<b>Hashtags</b>\\n' + e(d.hashtags) + '\\n\\n⏰ <b>When should I publish video #' + n + '?</b> (Berlin time)\\nReply with the number and a time, for example:\\n' + n + ' tomorrow 9 am\\n' + n + ' coming Tuesday at 6 pm\\n\\nSeveral videos at once:\\n1 tomorrow 9 am, 2 Wednesday 6 pm, 3 Friday 10 am\\n\\nSend <b>schedule</b> to see all your videos.'; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        352
+      ],
+      "id": "741d963a-6efc-49b8-9ef8-f8fcbdb00780",
+      "name": "Ask Time 2",
+      "webhookId": "d53f3ae7-83fb-4788-9af6-cf40c9be9783"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "={{ (() => { const e = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); return '⚠️ <b>This video already exists as Video #' + e($json.existing_no) + '</b> · ' + e($json.existing_title) + '\\n(file: ' + e($json.file_name) + ')\\nI did not add it again.\\n\\nTo schedule it, reply for example: ' + e($json.existing_no) + ' tomorrow 9 am'; })() }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        -80,
+        128
+      ],
+      "id": "92d0a33c-e814-4aaf-9c6d-9a818a1e1806",
+      "name": "Tell Duplicate",
+      "webhookId": "01512741-f399-4311-ad27-248448ae8ac1"
+    }
+  ],
+  "connections": {
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Analyze video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze video": {
+      "main": [
+        [
+          {
+            "node": "Split Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Fields": {
+      "main": [
+        [
+          {
+            "node": "Read Reels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reels": {
+      "main": [
+        [
+          {
+            "node": "Number and Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Reel": {
+      "main": [
+        [
+          {
+            "node": "Ask Time 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Number and Check": {
+      "main": [
+        [
+          {
+            "node": "Is Duplicate?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [
+          {
+            "node": "Tell Duplicate",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Reel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  }
+}

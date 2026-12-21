@@ -64,6 +64,37 @@ flowchart LR
 
 n8n has no public address, so Telegram cannot call it. The workflow polls `getUpdates` instead.
 
+## Workflow 3: Metadata generator and scheduling
+
+When I drop a finished video into a Google Drive folder, Gemini watches it and writes the title, YouTube description, Instagram caption and hashtags. The video gets a number, a row in a `Reels` tab, and a Telegram message that asks when to publish it. The time is always Berlin time (CET or CEST).
+
+```mermaid
+flowchart LR
+    D[Drive folder<br/>new video] --> L[Download]
+    L --> G[Gemini watches the video<br/>title, descriptions, hashtags]
+    G --> F[Split Fields<br/>one item per video]
+    F --> R[Read Reels]
+    R --> N{already added?}
+    N -->|yes| W[Telegram: exists as video number]
+    N -->|no| S[Save row with video number]
+    S --> Q[Telegram: when should I publish it?]
+```
+
+The Script Writer workflow also reads my replies to that question, so one bot handles everything:
+
+| I send | What happens |
+|---|---|
+| `1 tomorrow 9 am` | Video 1 is scheduled. Gemini reads free wording: `day after tomorrow morning`, `coming Tuesday at 6 pm`, `24.12 at 10` |
+| `1 tomorrow 9 am, 2 Friday 6 pm` | Several videos in one message |
+| `cancel 2` | Removes the time, the video waits again |
+| `delete 3` | The video will never be published (the row stays, marked `deleted`) |
+| `cancel 3 and schedule 4 tomorrow at 11 am` | Several actions in one message |
+| `schedule` | Lists what is scheduled, what waits for a time, and what was published in the last 3 days, each with its title |
+
+Cancel and delete only work when I name the video by number or title, so the workflow never guesses. Uploading the same file again does not add a row: the bot tells me which number it already has.
+
+The `Reels` tab needs these columns in row 1: `id, date, file_name, title, youtube_description, instagram_caption, hashtags, publish_time, status, file_link, video_no`. Statuses are `awaiting_time`, `scheduled`, `published` and `deleted`.
+
 ## Run it
 
 You need Docker, a [YouTube Data API key](https://console.cloud.google.com/), a [Gemini API key](https://aistudio.google.com/apikey), a Telegram bot from @BotFather and a Google OAuth client with the Sheets and Drive APIs enabled.
@@ -110,8 +141,17 @@ n8n runs 24/7 on an Oracle Cloud Always Free server (Ubuntu, Docker Compose). Se
 | The workflow stopped with no error | A whole paragraph was used as the YouTube search, which returned 0 videos | Search with the first 4 words only |
 | `approve` got no reply | The YouTube search returned no videos, so the run ended early | Fetch the idea's own video, and continue even with no results |
 | Telegram text lost its input after adding the Sheets step | `$json` refers to the previous node, which was now Google Sheets | Reference the AI node by name: `$('Basic LLM Chain').item.json.text` |
+| Telegram `400: can't parse entities` when a message contained a file name | `_` in `IMG_4373.MOV` was read as Markdown formatting | Send the message as HTML and escape `&`, `<` and `>` |
+| Only one of two videos dropped together was saved | The code node read only the first item | Loop over every item and pair each with its own file |
+| `schedule` got no reply | A deleted node left a gap, so the data never reached the next step | Reconnect the line |
 
 ## Changelog
+
+### 2026-12-21
+- Added Workflow 3: a new video in a Drive folder gets a title, descriptions and hashtags from Gemini, a video number, a sheet row and a Telegram question about the publish time
+- The Script Writer now reads my replies: free-wording times, `schedule`, `cancel`, `delete`, several actions in one message
+- Duplicate uploads are detected and reported instead of added twice
+- Several videos in one batch are numbered one after the other
 
 ### 2026-12-20, 02:57 CET
 - Moved n8n to an Oracle Cloud Always Free server, so Telegram works 24/7
@@ -137,4 +177,6 @@ n8n runs 24/7 on an Oracle Cloud Always Free server (Ubuntu, Docker Compose). Se
 
 ## Next
 
-- Workflows for titles and captions, and weekly analytics
+- Workflow 4: post to YouTube and Instagram at the scheduled time
+- Scripts that sound like me, using my own reels as examples
+- Weekly analytics
