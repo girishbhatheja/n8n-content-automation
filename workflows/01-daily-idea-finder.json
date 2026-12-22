@@ -42,7 +42,7 @@
             },
             {
               "name": "maxResults",
-              "value": "10"
+              "value": "25"
             },
             {
               "name": "publishedAfter",
@@ -56,10 +56,11 @@
       "typeVersion": 4.5,
       "position": [
         -64,
-        -64
+        -344
       ],
-      "id": "c5ec3add-8369-4a51-ab20-2e9b6563b520",
-      "name": "HTTP Request"
+      "id": "9ec12f4e-97c1-46bd-85a9-34914f656138",
+      "name": "Search 7 days",
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -69,7 +70,7 @@
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1.1,
       "position": [
-        160,
+        636,
         -64
       ],
       "id": "af0e99b4-671b-4a0f-bcd1-e76b5af842bf",
@@ -99,7 +100,7 @@
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Act as a Harvard-level research supervisor helping me research topics for short videos.\n\nAbout me: I am a motivational speaker on Instagram and YouTube Shorts. I speak Hindi/Hinglish. I moved from India to Germany as a student and live near Frankfurt. I usually film while walking, with the camera facing me.\n\nMy best videos are honest life advice to young people. My best Germany videos start with a doubt or question, like \"Germany is not right for me\".\n\nThis week's popular videos, numbered:\n{{ $('Split Out').all().filter(v => v.json.snippet).map((v, i) => (i + 1) + '. ' + v.json.snippet.title).join('\\n') || 'none' }}\n\nGive exactly 5 ideas. For each one, choose a DIFFERENT video from the list that fits me (roughly 3 life advice, 2 about life in Germany) and set video_number to its number. Fewer than 5 videos in the list means fewer ideas. If the list is \"none\", give 5 of your own topics with video_number 0.\nFor each one also write \"original\": one or two Hinglish lines saying what the original video's idea is, judged from its title.\nThe text of each idea is YOUR recreation of that video's topic: same subject, retold my way with a fresh angle. Don't claim to know what is said in the video, you only see its title.\n\nFor each topic give, one short line each:\n- Key concept\n- Research question: what my viewer really wants answered\n- Objective: what the viewer should take away\n- Unexplored angle: what similar videos are probably missing\n- Hook: in Hinglish, under 12 words\n- Roadmap: 2 things I should check or think about before filming\n\nI film on foot, camera facing me. Suggest a bicycle shot only if it really fits.\nDon't invent facts, studies, numbers or personal stories.\nPlain text without asterisks. Keep the whole reply under 700 words.\nWrite the whole reply in Hinglish: spoken Hindi in English letters, mixed with everyday English words, the way I talk in my reels. Do not use Devanagari script or formal Hindi. Every explanation must be in Hinglish too, not only the hook.\nInside each idea, put every part on its own line, with a blank line between parts, exactly like this:\n\nHook: ...\n\nKey concept: ...\n\nResearch question: ...\n\nObjective: ...\n\nUnexplored angle: ...\n\nRoadmap: ...",
+        "text": "=Act as a Harvard-level research supervisor helping me research topics for short videos.\n\nAbout me: I am a motivational speaker on Instagram and YouTube Shorts. I speak Hindi/Hinglish. I moved from India to Germany as a student and live near Frankfurt. I usually film while walking, with the camera facing me.\n\nMy best videos are honest life advice to young people. My best Germany videos start with a doubt or question, like \"Germany is not right for me\".\n\nRecent popular videos, numbered:\n{{ $('Split Out').all().filter(v => v.json.snippet).map((v, i) => (i + 1) + '. ' + v.json.snippet.title).join('\\n') || 'none' }}\n\nGive exactly 5 ideas. For each one, choose a DIFFERENT video from the list that fits me (roughly 3 life advice, 2 about life in Germany) and set video_number to its number. You MUST always give exactly 5 ideas. If the list has fewer than 5 videos, use each video once, then give your own topics for the rest with video_number 0. If the list is \"none\", give 5 of your own topics with video_number 0.\nFor each one also write \"original\": one or two Hinglish lines saying what the original video's idea is, judged from its title.\nThe text of each idea is YOUR recreation of that video's topic: same subject, retold my way with a fresh angle. Don't claim to know what is said in the video, you only see its title.\n\nFor each topic give, one short line each:\n- Key concept\n- Research question: what my viewer really wants answered\n- Objective: what the viewer should take away\n- Unexplored angle: what similar videos are probably missing\n- Hook: in Hinglish, under 12 words\n- Roadmap: 2 things I should check or think about before filming\n\nI film on foot, camera facing me. Suggest a bicycle shot only if it really fits.\nDon't invent facts, studies, numbers or personal stories.\nPlain text without asterisks. Keep the whole reply under 700 words.\nWrite the whole reply in Hinglish: spoken Hindi in English letters, mixed with everyday English words, the way I talk in my reels. Do not use Devanagari script or formal Hindi. Every explanation must be in Hinglish too, not only the hook.\nInside each idea, put every part on its own line, with a blank line between parts, exactly like this:\n\nHook: ...\n\nKey concept: ...\n\nResearch question: ...\n\nObjective: ...\n\nUnexplored angle: ...\n\nRoadmap: ...",
         "hasOutputParser": true,
         "messages": {
           "messageValues": []
@@ -282,6 +283,282 @@
       ],
       "id": "ba968f3f-8c64-4db6-86ec-7fffbc9c977c",
       "name": "Split Out1"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "motivation hindi|life advice hindi|indian student in germany"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "videoDuration",
+              "value": "short"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.minus({ days: 15 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -64,
+        -204
+      ],
+      "id": "1a4da408-63e8-4744-9f8b-5fa7c0e20ff3",
+      "name": "Search 15 days",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "motivation hindi|life advice hindi|indian student in germany"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "videoDuration",
+              "value": "short"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.minus({ days: 21 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -64,
+        -64
+      ],
+      "id": "598276f3-9cb8-4974-96b2-d45fe983402a",
+      "name": "Search 21 days",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "motivation hindi|life advice hindi|indian student in germany"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "videoDuration",
+              "value": "short"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.minus({ days: 30 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -64,
+        76
+      ],
+      "id": "25ed62a8-ec7f-492c-b0c1-dab203a9fc09",
+      "name": "Search 30 days",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "motivation hindi|life advice hindi|indian student in germany"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "videoDuration",
+              "value": "short"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.minus({ days: 45 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -64,
+        216
+      ],
+      "id": "a29e04fe-617b-4259-9137-7933339c90af",
+      "name": "Search 45 days",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://www.googleapis.com/youtube/v3/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet"
+            },
+            {
+              "name": "q",
+              "value": "motivation hindi|life advice hindi|indian student in germany"
+            },
+            {
+              "name": "type",
+              "value": "video"
+            },
+            {
+              "name": "videoDuration",
+              "value": "short"
+            },
+            {
+              "name": "order",
+              "value": "viewCount"
+            },
+            {
+              "name": "maxResults",
+              "value": "25"
+            },
+            {
+              "name": "publishedAfter",
+              "value": "={{ $now.minus({ days: 60 }).toUTC().toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -64,
+        356
+      ],
+      "id": "e7f7f404-198d-42d4-bbd2-7d86e0bc5b1d",
+      "name": "Search 60 days",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "numberInputs": 6
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        196,
+        -64
+      ],
+      "id": "3dad9c87-e6bc-4bd8-8f04-f212376c4af3",
+      "name": "Merge Searches"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pick the narrowest time window that found at least 5 videos; otherwise the widest result.\nconst results = $input.all().map(i => (i.json.items || []).filter(v => v.snippet && v.id && v.id.videoId));\nlet chosen = results.find(r => r.length >= 5);\nif (!chosen) chosen = results.reduce((a, b) => (b.length >= a.length ? b : a), []);\nreturn [{ json: { items: chosen } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        -64
+      ],
+      "id": "ab7a363d-a847-4e9c-8aa3-f23e9fbc7cc9",
+      "name": "Pick Window"
     }
   ],
   "connections": {
@@ -289,18 +566,32 @@
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Search 7 days",
             "type": "main",
             "index": 0
-          }
-        ]
-      ]
-    },
-    "HTTP Request": {
-      "main": [
-        [
+          },
           {
-            "node": "Split Out",
+            "node": "Search 15 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 21 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 30 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 45 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 60 days",
             "type": "main",
             "index": 0
           }
@@ -366,7 +657,32 @@
       "main": [
         [
           {
-            "node": "HTTP Request",
+            "node": "Search 7 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 15 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 21 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 30 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 45 days",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Search 60 days",
             "type": "main",
             "index": 0
           }
@@ -389,6 +705,94 @@
         [
           {
             "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search 7 days": {
+      "main": [
+        [
+          {
+            "node": "Merge Searches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search 15 days": {
+      "main": [
+        [
+          {
+            "node": "Merge Searches",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Search 21 days": {
+      "main": [
+        [
+          {
+            "node": "Merge Searches",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Search 30 days": {
+      "main": [
+        [
+          {
+            "node": "Merge Searches",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Search 45 days": {
+      "main": [
+        [
+          {
+            "node": "Merge Searches",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Search 60 days": {
+      "main": [
+        [
+          {
+            "node": "Merge Searches",
+            "type": "main",
+            "index": 5
+          }
+        ]
+      ]
+    },
+    "Merge Searches": {
+      "main": [
+        [
+          {
+            "node": "Pick Window",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Window": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
             "type": "main",
             "index": 0
           }
