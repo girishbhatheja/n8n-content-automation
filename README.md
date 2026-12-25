@@ -8,7 +8,7 @@ A self-hosted content pipeline for my YouTube Shorts and Instagram Reels channel
 2. **Scripts:** I reply `approve 2` and Workflow 2 writes two scripts. I pick one and film it.
 3. **Metadata:** I drop the finished video into a Drive folder and Workflow 3 watches it with Gemini. It writes the title, descriptions and hashtags and gives the video a number.
 4. **Scheduling:** I answer in plain words, for example `1 tomorrow 9 am`, and the bot saves the publish time in Berlin time.
-5. **Posting (planned):** a fourth workflow will publish to YouTube and Instagram at that time.
+5. **Posting:** at that time Workflow 4 uploads the video to YouTube, then to Instagram, and sends me the links.
 
 Everything is logged in one Google Sheet, so I can see every idea, script and video in one place.
 
@@ -103,7 +103,40 @@ The Script Writer workflow also reads my replies to that question, so one bot ha
 
 Cancel and delete only work when I name the video by number or title, so the workflow never guesses. Uploading the same file again does not add a row: the bot tells me which number it already has.
 
-The `Reels` tab needs these columns in row 1: `id, date, file_name, title, youtube_description, instagram_caption, hashtags, publish_time, status, file_link, video_no`. Statuses are `awaiting_time`, `scheduled`, `published` and `deleted`.
+The `Reels` tab needs these columns in row 1: `id, date, file_name, title, youtube_description, instagram_caption, hashtags, publish_time, status, file_link, video_no, instagram_status`. Statuses are `awaiting_time`, `scheduled`, `publishing`, `published`, `failed` and `deleted`.
+
+## Workflow 4: Publisher
+
+Every 5 minutes it looks for one video that is `scheduled` and whose time has passed. It downloads the file from Drive, uploads it to YouTube, then posts it to Instagram as a Reel.
+
+```mermaid
+flowchart LR
+    S[Every 5 minutes] --> R[Read Reels] --> D{video due?}
+    D -->|yes| F[Download from Drive]
+    F --> Y[Upload to YouTube]
+    Y --> YM[Sheet + Telegram]
+    F --> C{under 300 MB?}
+    C -->|yes| IC[Instagram: create container]
+    IC --> IU[Resumable upload]
+    IU --> IW[Wait until processed]
+    IW --> IP[Publish Reel]
+    IP --> IM[Sheet + Telegram]
+    C -->|no| X[Telegram: failed]
+```
+
+- The video goes straight from my server to Instagram (resumable upload), so it never needs a public link.
+- Instagram allows 5 hashtags, so only the first five are sent. YouTube gets all of them.
+- YouTube treats a vertical video of up to 3 minutes as a Short.
+- To skip Instagram for one video, put `posted` in its `instagram_status` cell.
+
+Status: YouTube posting is tested. The Instagram branch is built and its tokens are checked, but it has not yet posted a real video.
+
+### Setup
+
+1. **YouTube:** a Google Cloud OAuth client (Web application) with the YouTube Data API v3 enabled, saved in n8n as a YouTube OAuth2 credential. While the app is in Testing, add your channel's account as a test user. The sign-in then expires every 7 days.
+2. **Instagram:** a professional account linked to a Facebook Page, and a Meta app with `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` and `business_management`.
+3. Save the Page token twice: as a **Facebook Graph API** credential, and as a **Header Auth** credential (name `Authorization`, value `OAuth <token>`) for the upload step.
+4. Replace `YOUR_INSTAGRAM_ACCOUNT_ID` and `YOUR_GOOGLE_SHEET_URL`, and add the column `instagram_status` to the `Reels` tab.
 
 ## Run it
 
@@ -116,7 +149,7 @@ docker compose up -d
 
 1. Open http://localhost:5678 and create your account.
 2. Create a Google Sheet with the headings `id`, `date`, `idea`, `status`, `script`. Copy `.env.example` to `.env` and add your bot token and chat ID.
-3. Import both files in `workflows/`.
+3. Import the files in `workflows/`.
 4. Create the credentials and select them in the nodes:
 
    | Node | Credential type | Note |
@@ -154,8 +187,14 @@ n8n runs 24/7 on an Oracle Cloud Always Free server (Ubuntu, Docker Compose). Se
 | Telegram `400: can't parse entities` when a message contained a file name | `_` in `IMG_4373.MOV` was read as Markdown formatting | Send the message as HTML and escape `&`, `<` and `>` |
 | Only one of two videos dropped together was saved | The code node read only the first item | Loop over every item and pair each with its own file |
 | `schedule` got no reply | A deleted node left a gap, so the data never reached the next step | Reconnect the line |
+| A due video was never uploaded | The sheet shows `0:55`, and the code expected two-digit hours | Parse the hour with `H` instead of `HH` |
+| Google `403 access_denied` at sign-in | The OAuth client in n8n belonged to another project than the one with the test user | Create the client in the project where the test user is |
 
 ## Changelog
+
+### 2026-12-25
+- Added Workflow 4: scheduled videos are uploaded to YouTube automatically
+- Added the Instagram Reels branch with a size check and Telegram messages (not yet tested with a real post)
 
 ### 2026-12-21
 - Added Workflow 3: a new video in a Drive folder gets a title, descriptions and hashtags from Gemini, a video number, a sheet row and a Telegram question about the publish time
@@ -187,6 +226,7 @@ n8n runs 24/7 on an Oracle Cloud Always Free server (Ubuntu, Docker Compose). Se
 
 ## Next
 
-- Workflow 4: post to YouTube and Instagram at the scheduled time
+- Test Instagram posting with a real video
+- Publish the Google app, so the YouTube sign-in does not expire weekly
 - Scripts that sound like me, using my own reels as examples
 - Weekly analytics
